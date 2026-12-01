@@ -1,0 +1,76 @@
+-- Cleanup 
+DROP TABLE delete_truncate_demo purge;
+
+-- Create demo table
+CREATE TABLE delete_truncate_demo
+(
+    id       NUMBER,
+    data     VARCHAR2(1000)
+);
+
+-- Insert approximately 50 MB of data
+INSERT INTO delete_truncate_demo
+SELECT LEVEL,
+       RPAD(TO_CHAR(LEVEL), 1000, 'X')
+FROM dual
+CONNECT BY LEVEL <= 50000;
+
+COMMIT;
+
+
+SELECT segment_name,
+       ROUND(bytes / 1024 / 1024, 2) AS size_mb
+FROM user_segments
+WHERE segment_name = 'DELETE_TRUNCATE_DEMO';
+
+-- Check records count
+SELECT COUNT(*)
+FROM delete_truncate_demo;
+
+-- dleeitng 99% of records 
+DELETE FROM delete_truncate_demo
+WHERE id <= 49500;
+
+COMMIT;
+
+
+-- Check remaining records
+SELECT COUNT(*)
+FROM delete_truncate_demo;
+
+-- Check allocated size again
+SELECT segment_name,
+       ROUND(bytes / 1024 / 1024, 2) AS size_mb
+FROM user_segments
+WHERE segment_name = 'DELETE_TRUNCATE_DEMO';
+
+-- insert back 99% of records 
+INSERT INTO delete_truncate_demo
+SELECT LEVEL + 50000,
+       RPAD(TO_CHAR(LEVEL), 1000, 'Y')
+FROM dual
+CONNECT BY LEVEL <= 49500;
+
+COMMIT;
+
+-- Check total records
+SELECT COUNT(*)
+FROM delete_truncate_demo;
+
+-- Check allocated size
+SELECT segment_name,
+       ROUND(bytes / 1024 / 1024, 2) AS size_mb
+FROM user_segments
+WHERE segment_name = 'DELETE_TRUNCATE_DEMO';
+
+TRUNCATE TABLE delete_truncate_demo;
+
+-- Check records
+SELECT COUNT(*)
+FROM delete_truncate_demo;
+
+-- Check allocated segment size
+SELECT segment_name,
+       ROUND(bytes / 1024 / 1024, 2) AS size_mb
+FROM user_segments
+WHERE segment_name = 'DELETE_TRUNCATE_DEMO';
